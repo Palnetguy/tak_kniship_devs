@@ -16,7 +16,7 @@ py -3.12 -m venv .venv
 Use the same staff username and password at the Next.js admin application.
 The protected API is available at `http://127.0.0.1:8000/api/admin/v1/`.
 
-From `D:\Projects\TAK KIN WORK\tak-kinship-admin`, use:
+From the admin app repository (`tak-kinship-portfolio-admin`), use:
 
 ```powershell
 npm.cmd install

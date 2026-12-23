@@ -6,7 +6,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.conf import settings
 from django.template.loader import render_to_string
-from django.utils.html import strip_tags
+from django.utils.html import escape, strip_tags
 from .models import ContactUsMessage, Project, Agreement, Testimonial, ProjectClient
 
 logger = logging.getLogger(__name__)
@@ -162,9 +162,9 @@ You can view this testimonial in the admin panel:
             <p>A new testimonial has been submitted to your website:</p>
             
             <div class="testimonial">
-                <h3>{instance.name}</h3>
-                <p><em>{instance.job_title}</em></p>
-                <blockquote>"{instance.comment}"</blockquote>
+                <h3>{escape(instance.name)}</h3>
+                <p><em>{escape(instance.job_title)}</em></p>
+                <blockquote>"{escape(instance.comment)}"</blockquote>
             </div>
             
             <p>You can review this testimonial in your admin panel.</p>
@@ -225,14 +225,14 @@ You can view this feedback in the admin panel:
         <div class="content">
             <div class="feedback">
                 <div class="project">
-                    <h2>{instance.project.title}</h2>
+                    <h2>{escape(instance.project.title)}</h2>
                 </div>
                 
-                <p><strong>From:</strong> {instance.name} ({instance.location})</p>
+                <p><strong>From:</strong> {escape(instance.name)} ({escape(instance.location)})</p>
                 
-                <p><strong>Rating:</strong> <span class="stars">{stars}</span> {instance.rating}/5</p>
+                <p><strong>Rating:</strong> <span class="stars">{stars}</span> {escape(instance.rating)}/5</p>
                 
-                <blockquote>"{instance.message}"</blockquote>
+                <blockquote>"{escape(instance.message)}"</blockquote>
             </div>
             
             <p>You can view the complete feedback details in your admin panel.</p>

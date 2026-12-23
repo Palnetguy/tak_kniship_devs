@@ -5,31 +5,33 @@ import hmac
 import ipaddress
 import re
 
-from django.shortcuts import get_object_or_404, render, redirect
+import requests
+from django.conf import settings
+from django.contrib import messages
+from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, render
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils import timezone
+from drf_yasg.utils import swagger_auto_schema
 from rest_framework import generics
 from rest_framework.exceptions import Throttled
-
-from tak_web.settings import EMAIL_HOST_USER
-from .models import Agreement, ContactInfo, FeedbackInvitation, Project, ProjectClient, TeamMember, Testimonial, Gallery, FAQ, ContactUsMessage, WorkExperience, MobileApplication, DesktopApplication, WebApplication
-from .serializers import AgreementSerializer, ContactInfoSeriliazer, ProjectSerializer, TeamMemberSerializer, TestimonialSerializer, GallerySerializer, FAQSerializer, ContactUsMessageSerializer, WorkExperienceSerializer, MobileApplicationSerializer, DesktopApplicationSerializer, WebApplicationSerializer
-from rest_framework.permissions import BasePermission, IsAuthenticated
-from rest_framework.authentication import TokenAuthentication
+from rest_framework.permissions import BasePermission
 from rest_framework_api_key.permissions import HasAPIKey
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
-from django.utils.html import strip_tags
-from drf_yasg.utils import swagger_auto_schema
-from django.contrib import messages
-from django.urls import reverse
-from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
-from django.utils.encoding import force_bytes, force_str
-from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
-from .forms import TestimonialForm, ProjectClientFeedbackForm
-from django.conf import settings
-from django.utils import timezone
 
-from django.http import HttpResponse
-import requests
+from .forms import ProjectClientFeedbackForm, TestimonialForm
+from .models import (
+    Agreement, ContactInfo, ContactUsMessage, DesktopApplication, FAQ, FeedbackInvitation,
+    Gallery, MobileApplication, Project, ProjectClient, TeamMember, Testimonial,
+    WebApplication, WorkExperience,
+)
+from .serializers import (
+    AgreementSerializer, ContactInfoSeriliazer, ContactUsMessageSerializer,
+    DesktopApplicationSerializer, FAQSerializer, GallerySerializer,
+    MobileApplicationSerializer, ProjectSerializer, TeamMemberSerializer,
+    TestimonialSerializer, WebApplicationSerializer, WorkExperienceSerializer,
+)
 
 
 class LocalOrHasAPIKey(BasePermission):
@@ -99,17 +101,14 @@ class ProjectDetailWithApplicationsView(generics.RetrieveAPIView):
 
     
 class PolicyDetailAgreement(generics.RetrieveAPIView):
-    # queryset = Agreement.objects.all()
     serializer_class = AgreementSerializer
     permission_classes = [LocalOrHasAPIKey]
 
-    # def get_queryset(self):
-    #     project_id = self.kwargs.get('project_id')
-    #     return Agreement.objects.filter(project__id=project_id, agreement_type='Policy' )
-    
     def get_object(self):
         project_id = self.kwargs.get('project_id')
-        return get_object_or_404(Agreement, project__id=project_id, agreement_type='Policy')
+        return get_object_or_404(
+            Agreement, project__id=project_id, project__is_published=True, agreement_type='Policy'
+        )
     
 class TermsDetailAgreement(generics.RetrieveAPIView):
     serializer_class = AgreementSerializer
@@ -117,7 +116,9 @@ class TermsDetailAgreement(generics.RetrieveAPIView):
 
     def get_object(self):
         project_id = self.kwargs.get('project_id')
-        return get_object_or_404(Agreement, project__id=project_id, agreement_type='Terms')
+        return get_object_or_404(
+            Agreement, project__id=project_id, project__is_published=True, agreement_type='Terms'
+        )
    
 
 
@@ -222,7 +223,9 @@ class MobileApplicationListView(generics.ListAPIView):
 
     def get_queryset(self):
         project_id = self.kwargs.get('project_id')
-        return MobileApplication.objects.select_related('project').filter(project__id=project_id)
+        return MobileApplication.objects.select_related('project').filter(
+            project__id=project_id, project__is_published=True
+        )
 
 class DesktopApplicationListView(generics.ListAPIView):
     queryset = DesktopApplication.objects.all()
@@ -231,7 +234,7 @@ class DesktopApplicationListView(generics.ListAPIView):
 
     def get_queryset(self):
         project_id = self.kwargs.get('project_id')
-        return DesktopApplication.objects.filter(project__id=project_id)
+        return DesktopApplication.objects.filter(project__id=project_id, project__is_published=True)
 
 class WebApplicationListView(generics.ListAPIView):
     queryset = WebApplication.objects.all()
@@ -240,7 +243,7 @@ class WebApplicationListView(generics.ListAPIView):
 
     def get_queryset(self):
         project_id = self.kwargs.get('project_id')
-        return WebApplication.objects.filter(project__id=project_id)
+        return WebApplication.objects.filter(project__id=project_id, project__is_published=True)
     
 
 def testimonial_form(request, token=None):
