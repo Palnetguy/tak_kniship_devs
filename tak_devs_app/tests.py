@@ -132,3 +132,72 @@ class PublicContactSecurityTests(TestCase):
             HTTP_X_TAK_CLIENT_IP="203.0.113.11",
         )
         self.assertEqual(limited.status_code, 429)
+
+
+class AdminNotificationEscapingTests(SimpleTestCase):
+    @patch("tak_devs_app.signals._queue_admin_notifications")
+    def test_testimonial_email_escapes_submitted_html(self, queue):
+        from .signals import notify_new_testimonial
+
+        testimonial = SimpleNamespace(
+            pk=7,
+            name='<a href="https://evil.example">Click</a>',
+            job_title="<b>CEO</b>",
+            comment="<script>alert(1)</script>",
+        )
+        notify_new_testimonial(None, testimonial, created=True)
+
+        html = queue.call_args.kwargs["html"]
+        self.assertNotIn("<script>", html)
+        self.assertNotIn('<a href="https://evil.example">', html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+
+    @patch("tak_devs_app.signals._queue_admin_notifications")
+    def test_feedback_email_escapes_submitted_html(self, queue):
+        from .signals import notify_new_feedback
+
+        feedback = SimpleNamespace(
+            pk=8,
+            name="<img src=x onerror=alert(1)>",
+            location="Kampala",
+            rating=5,
+            message="<iframe src='https://evil.example'></iframe>",
+            project=SimpleNamespace(title="TAK <Project>"),
+        )
+        notify_new_feedback(None, feedback, created=True)
+
+        html = queue.call_args.kwargs["html"]
+        self.assertNotIn("<img", html)
+        self.assertNotIn("<iframe", html)
+        self.assertIn("TAK &lt;Project&gt;", html)
+
+
+@override_settings(DEBUG=True)
+class UnpublishedProjectVisibilityTests(TestCase):
+    def setUp(self):
+        from datetime import date
+        from .models import Project
+
+        self.client = APIClient(HTTP_HOST="localhost")
+        # Creating a project also creates its Policy and Terms agreements.
+        with patch("tak_devs_app.signals._queue_admin_notifications"):
+            self.project = Project.objects.create(
+                title="Hidden",
+                slug="hidden",
+                project_category="Web Application",
+                about_project="Draft",
+                date_published=date(2026, 1, 1),
+                duration_of_development=3,
+                is_published=False,
+            )
+
+    def test_agreements_of_unpublished_projects_are_not_served(self):
+        for kind in ("policy", "terms"):
+            response = self.client.get(f"/api/projects/{self.project.pk}/{kind}/")
+            self.assertEqual(response.status_code, 404, kind)
+
+    def test_agreements_are_served_once_published(self):
+        self.project.is_published = True
+        self.project.save(update_fields=["is_published"])
+        response = self.client.get(f"/api/projects/{self.project.pk}/policy/")
+        self.assertEqual(response.status_code, 200)
