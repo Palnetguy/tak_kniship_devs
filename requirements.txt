@@ -1,15 +1,11 @@
-﻿asgiref==3.12.1
+asgiref==3.12.1
 boto3==1.43.74
 botocore==1.43.74
 certifi==2026.7.22
 charset-normalizer==3.5.1
 cloudinary==1.38.0
-cloudinary-upload==0.0.4
-dj-database-url==2.1.0
 Django==5.2.17
-django-cloudinary-storage==0.3.0
 django-cors-headers==4.9.0
-django-on-heroku==1.1.2
 django-storages==1.14.6
 djangorestframework==3.16.1
 djangorestframework-api-key==3.0.0
@@ -20,12 +16,9 @@ inflection==0.5.1
 jmespath==1.0.1
 packaging==26.3
 pillow==12.3.0
-psycopg==3.3.4
-psycopg2-binary==2.9.12
+psycopg[binary]==3.3.4
 python-dateutil==2.9.0.post0
-python-decouple==3.8
 python-dotenv==1.2.3
-pytz==2024.1
 PyYAML==6.0.2
 requests==2.34.2
 s3transfer==0.19.2
@@ -35,4 +28,3 @@ typing_extensions==4.16.0
 tzdata==2026.3
 uritemplate==4.2.0
 urllib3==2.7.0
-whitenoise==6.12.0

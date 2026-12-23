@@ -2,12 +2,6 @@ from django.conf import settings
 import uuid
 
 from django.db import models
-from cloudinary.models import CloudinaryField
-from django.contrib.auth.models import AbstractUser, BaseUserManager, Permission, Group
-from django.contrib.auth.models import AbstractUser
-from rest_framework_api_key.models import AbstractAPIKey
-from django.db.models.signals import post_save
-from django.dispatch import receiver
 
 
 class TechStack(models.Model):

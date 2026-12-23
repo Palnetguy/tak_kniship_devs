@@ -11,3 +11,12 @@ app_env/
 .env
 __pycache__/
 *.py[cod]
+
+# Local development data: never commit databases (they hold password hashes
+# and sessions) or uploaded media.
+db.sqlite3
+*.sqlite3
+media/
+staticfiles/
+venv/
+.worktrees/
