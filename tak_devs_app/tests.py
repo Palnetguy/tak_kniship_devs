@@ -201,3 +201,13 @@ class UnpublishedProjectVisibilityTests(TestCase):
         self.project.save(update_fields=["is_published"])
         response = self.client.get(f"/api/projects/{self.project.pk}/policy/")
         self.assertEqual(response.status_code, 200)
+
+
+class ProductionStorageConfigTests(SimpleTestCase):
+    def test_production_storage_backends_are_importable(self):
+        from django.conf import settings
+        from django.utils.module_loading import import_string
+
+        for alias, config in settings.S3_STORAGES.items():
+            with self.subTest(alias=alias):
+                import_string(config["BACKEND"])

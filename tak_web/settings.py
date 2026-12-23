@@ -259,6 +259,14 @@ AWS_DEFAULT_ACL = None
 
 
 
+# Production storage. Module-level so a test can import every backend class:
+# the test suite itself runs on local file storage and would not notice a
+# wrong class path here.
+S3_STORAGES = {
+    "default": {"BACKEND": "storages.backends.s3boto3.S3StaticStorage"},
+    "staticfiles": {"BACKEND": "storages.backends.s3boto3.S3StaticStorage"},
+}
+
 if USE_SQLITE:
     # Local development must be usable without production cloud credentials.
     STORAGES = {
@@ -266,10 +274,7 @@ if USE_SQLITE:
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
     }
 else:
-    STORAGES = {
-        "default": {"BACKEND": "storages.backends.s3boto3.S3Storage"},
-        "staticfiles": {"BACKEND": "storages.backends.s3boto3.S3StaticStorage"},
-    }
+    STORAGES = S3_STORAGES
 
 
 # Email Configuration
