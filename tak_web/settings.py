@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.0/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 from dotenv import load_dotenv
 
 load_dotenv()  # take environment variables from .env.
@@ -64,8 +65,6 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'cloudinary_storage',
-    'cloudinary',
     'tak_devs_app',
     'admin_portal',
     "corsheaders",
@@ -95,14 +94,9 @@ REDOC_SETTINGS = {
 }
 
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://localhost:3001",
-    "http://127.0.0.1:3000",
-    "http://127.0.0.1:3001",
-    "http://192.168.100.6:3000",
     "https://tak-kinship-devs.vercel.app",
-    "https://www.takkinship.com",  
-    "https://takkinship.com",  
+    "https://www.takkinship.com",
+    "https://takkinship.com",
     "https://admin.takkinship.com",
 ]
 
@@ -112,11 +106,20 @@ CSRF_TRUSTED_ORIGINS = [
     'https://takkinship-backend.up.railway.app',
     'https://app.takkinship.com',
     'https://admin.takkinship.com',
-    'http://localhost:3000',
-    'http://localhost:3001',
-    'http://127.0.0.1:3000',
-    'http://127.0.0.1:3001',
-    ]
+]
+
+# Local front-ends are trusted only in development. In production a page served
+# from a visitor's own localhost must not be able to make credentialed calls to
+# the admin API.
+LOCAL_DEV_ORIGINS = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+]
+if DEBUG:
+    CORS_ALLOWED_ORIGINS += LOCAL_DEV_ORIGINS
+    CSRF_TRUSTED_ORIGINS += LOCAL_DEV_ORIGINS
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -124,7 +127,6 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
-    # 'tak_devs_app.middleware.ApiKeyMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -150,13 +152,11 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'tak_web.wsgi.application'
 
-# REST_FRAMEWORK = {
-#     'DEFAULT_AUTHENTICATION_CLASSES': [
-#         'rest_framework_api_key.authentication.ExpiringTokenAuthentication',
-#     ],
-# }
-
 REST_FRAMEWORK = {
+    # Railway puts exactly one proxy in front of Gunicorn. Without this, DRF
+    # keys throttles on the whole client-controlled X-Forwarded-For header, so
+    # rotating that header would bypass the admin login rate limit.
+    'NUM_PROXIES': int(os.getenv('NUM_PROXIES', '1')),
     'DEFAULT_THROTTLE_RATES': {
         'admin_login': '10/min',
     },
@@ -246,7 +246,10 @@ AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID')
 AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY')
 
 AWS_STORAGE_BUCKET_NAME = os.getenv('AWS_STORAGE_BUCKET_NAME')
-AWS_S3_CUSTOM_DOMAIN = '%s.s3.us-west-2.amazonaws.com' % AWS_STORAGE_BUCKET_NAME
+AWS_S3_CUSTOM_DOMAIN = os.getenv(
+    'AWS_S3_CUSTOM_DOMAIN',
+    '%s.s3.us-west-2.amazonaws.com' % AWS_STORAGE_BUCKET_NAME,
+)
 AWS_S3_FILE_OVERWRITE = False
 
 AWS_S3_REGION_NAME = os.getenv('AWS_S3_REGION_NAME')
@@ -264,7 +267,7 @@ if USE_SQLITE:
     }
 else:
     STORAGES = {
-        "default": {"BACKEND": "storages.backends.s3boto3.S3StaticStorage"},
+        "default": {"BACKEND": "storages.backends.s3boto3.S3Storage"},
         "staticfiles": {"BACKEND": "storages.backends.s3boto3.S3StaticStorage"},
     }
 
@@ -282,6 +285,10 @@ EMAIL_TIMEOUT = 10
 # Contact notifications use Resend's HTTPS API because Railway Hobby blocks
 # outbound SMTP. The verified sending domain is contact.takkinship.com.
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+# Never let the test suite send real email with a key loaded from a local .env.
+# Tests that exercise delivery set RESEND_API_KEY explicitly and mock the call.
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    RESEND_API_KEY = ""
 RESEND_FROM_EMAIL = os.getenv(
     "RESEND_FROM_EMAIL",
     "TAK Kinship Technologies <noreply@contact.takkinship.com>",
